@@ -3,6 +3,7 @@ const http = require("http");
 const fs = require("fs");
 const fsp = require("fs").promises;
 const path = require("path");
+const superagent = require("superagent");
 
 const isValidIpAddress = (address) => {
   const ipRegex = /^(((?!25?[6-9])[12]\d|[1-9])?\d\.?\b){4}$/;
@@ -115,8 +116,26 @@ const server = http.createServer(async (req, res) => {
         res.end(data);
       } catch (error) {
         if (error.code === "ENOENT") {
-          res.writeHead(404, { "Content-Type": "text/plain" });
-          res.end("Not Found");
+          const catUrl = `https://http.cat/${code}`;
+          try {
+            const response = await superagent
+              .get(catUrl)
+              .responseType("blob");
+
+            const imageBuffer = response.body;
+
+            await fsp.writeFile(filePath, imageBuffer);
+
+            res.writeHead(200, { "Content-Type": "image/jpeg" });
+            res.end(imageBuffer);
+          } catch (catError) {
+            console.error(
+              `http.cat fetch error for ${catUrl}:`,
+              catError.message
+            );
+            res.writeHead(404, { "Content-Type": "text/plain" });
+            res.end("Not Found");
+          }
         } else {
           console.error("GET Error:", error);
           res.writeHead(500, { "Content-Type": "text/plain" });
